@@ -148,7 +148,7 @@ class LocalAudioController(context: Context) {
    | `demoR202UserPublicKeyB64`        | 当前开发用户的公钥（SPKI）。                 |
    | `demoR202UserPrivateKeyPkcs8B64`  | 与上述公钥配对的当前开发用户私钥（PKCS#8）。 |
 
-`local.properties` 已被 Git 忽略。这些值只会用于 Debug 构建；生产环境应由 `WaveNoteIdentityProvider` 从可信服务或安全存储获取签名与用户密钥材料，绝不能将生产私钥打包进 APK。
+`example.properties` 是提交到 Git 的空白模板。填写真实值的 `local.properties` 已被 Git 忽略，只用于本地联调。Gradle 会将这些值写入 Debug APK 的 `BuildConfig`，因此请勿分发含开发私钥的测试包。生产环境应由 `WaveNoteIdentityProvider` 从可信服务或安全存储获取签名与用户密钥材料，签名服务私钥应留在服务端。
 
 ## 初始化与连接
 
