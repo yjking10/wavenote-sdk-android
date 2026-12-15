@@ -161,13 +161,18 @@ class DemoController(context: Context) : WaveNoteSDKDelegate, WaveNoteDeviceSett
         })
     }
 
-    fun control(shutdown: Boolean = false, action: (WaveNoteControlCompletion) -> Unit) {
+    fun control(shutdown: Boolean = false, confirmation: String? = null, action: (WaveNoteControlCompletion) -> Unit) {
         val token = flow.beginSetting() ?: run { status = "设备忙碌，请等待当前操作完成。"; changed?.invoke(); return }
-        status = if (shutdown) "正在请求关机，等待设备确认…" else "正在保存，等待设备回读…"; changed?.invoke()
+        status = when {
+            shutdown -> "正在请求关机，等待设备确认…"
+            confirmation != null -> "正在保存，等待设备确认…"
+            else -> "正在保存，等待设备回读…"
+        }
+        changed?.invoke()
         action(WaveNoteControlCompletion { error ->
             if (flow.accepts(token) || (shutdown && !flow.ready && flow.generation == token + 1)) {
                 flow.finish(token)
-                status = error?.let(::errorText) ?: if (shutdown) "设备已确认关机请求" else "已保存并确认设备状态"
+                status = error?.let(::errorText) ?: confirmation ?: if (shutdown) "设备已确认关机请求" else "已保存并确认设备状态"
                 changed?.invoke()
             }
         })
@@ -425,6 +430,6 @@ class DemoController(context: Context) : WaveNoteSDKDelegate, WaveNoteDeviceSett
         }
     }
     companion object {
-        fun errorText(error: WaveNoteError) = DemoValues.error(error.code)
+        fun errorText(error: WaveNoteError) = DemoValues.error(error.code, error.operation)
     }
 }

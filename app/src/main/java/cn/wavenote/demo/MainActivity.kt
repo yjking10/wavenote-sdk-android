@@ -480,6 +480,7 @@ class MainActivity : Activity() {
         row("麦克风增益", s?.microphoneGain?.toString() ?: "未知", enabled = idle) { draft = s?.microphoneGain?.toString() ?: ""; navigate("mic") }
         row("振动传感器增益", s?.vibrationGain?.toString() ?: "未知", enabled = idle) { draft = s?.vibrationGain?.toString() ?: ""; navigate("vcs") }
         note("原始整数 0–255，数值不代表分贝或百分比。")
+        row("录音文件时长", "1–5 小时 · 达到时长后自动新建文件", enabled = idle) { chooseRecordingDuration() }
         section("调试")
         body.addView(Switch(this).apply {
             text = "设备文件 Log · ${when (s?.deviceLog) { 0 -> "关闭"; 1 -> "打开"; else -> "未知" }}"
@@ -555,6 +556,20 @@ class MainActivity : Activity() {
         }
         note(model.status)
         row("立即关机", enabled = !model.flow.busy, destructive = true) { confirm("立即关机？", "将中断设备连接。若只有断连通知，结果仍可能未确认。") { model.control(shutdown = true) { model.sdk.maintenance.shutdown(it) } } }
+    }
+    private fun chooseRecordingDuration() {
+        val hours = (1..5).toList()
+        val choices = hours.map { if (it == 5) "5 小时（设备默认）" else "$it 小时" }.toTypedArray()
+        dialog = AlertDialog.Builder(this)
+            .setTitle("录音文件时长")
+            .setItems(choices) { _, item ->
+                val selected = hours[item]
+                model.control(confirmation = "录音文件时长已设为 $selected 小时") {
+                    model.sdk.deviceSettings.setMaximumRecordingDuration(selected, it)
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
     private fun confirm(title: String, text: String, action: () -> Unit) {
         dialog = AlertDialog.Builder(this).setTitle(title).setMessage(text).setNegativeButton("取消", null).setPositiveButton("确认") { _, _ -> if (model.flow.ready && !model.flow.busy) action() }.show()

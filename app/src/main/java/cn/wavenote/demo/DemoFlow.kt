@@ -96,7 +96,9 @@ object DemoValues {
         code == 1206 && operation in setOf("hotspotDenied", "hotspotJoinTimeout")
     fun usb(raw: Int?) = when (raw) { 1 -> "已开启"; 0 -> "已关闭"; else -> "未知" }
     fun canSetUSB(raw: Int?) = raw == 0 || raw == 1
-    fun error(code: Int) = when (code) {
+    fun error(code: Int, operation: String = "") = if (code == 1206 && operation == "tcpNetworkAccessDenied") {
+        "系统禁止直连设备热点。如已开启 VPN，请断开后重试。"
+    } else when (code) {
         1016 -> "扫描结果已过期，请重新扫描后选择设备。"
         1001 -> "蓝牙不可用，请检查权限和蓝牙开关。"
         1003 -> "蓝牙连接或数据发送失败，请重新连接后重试。"

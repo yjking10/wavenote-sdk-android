@@ -94,6 +94,13 @@ class DemoFlowTest {
         assertEquals(60_000L, DemoWiFiFallback.TIMEOUT_MILLIS)
         assertEquals(DemoWiFiFallback.TIMEOUT_ERROR, result)
     }
+
+    @Test fun networkSelectionDenialShowsVpnGuidance() {
+        val operation = "tcpNetworkAccessDenied"
+        assertFalse(DemoValues.isOptionalWiFiFallback(1206, operation))
+        assertTrue(DemoValues.error(1206, operation).contains("VPN"))
+        assertFalse(DemoValues.error(1206, "tcpConnectTimeout").contains("VPN"))
+    }
 }
 
 class DemoSettingsTest {
