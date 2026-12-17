@@ -28,6 +28,9 @@ class MainActivity : Activity() {
     companion object { private const val REQUEST_EXPORT_DENOISED = 3; private const val REQUEST_OTA_FILE = 4 }
     private lateinit var model: DemoController
     private var page = "home"
+    private var localDownloads = emptyList<cn.wavenote.sdk.WaveNoteLocalAudio>()
+    private var localDownloadsStatus = ""
+    private var localDownloadsRequest = 0
     private var draft = ""
     private var infoTitle = ""
     private var infoText = ""
@@ -87,7 +90,7 @@ class MainActivity : Activity() {
         model.player.progressChanged = { updatePlaybackProgress() }
         model.changed = {
             updateOtaOrientation()
-            if (!model.flow.ready && page != "home" && page != "ota") { page = "home"; playerSource = null; model.player.stop(); dialog?.dismiss(); dialog = null }
+            if (!model.flow.ready && page != "home" && page != "ota" && page != "localDownloads") { page = "home"; playerSource = null; model.player.stop(); dialog?.dismiss(); dialog = null }
             requestRender()
         }
         updateOtaOrientation()
@@ -126,7 +129,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("留在首页") { _, _ -> page = "home"; render() }.show()
             return
         }
-        when (page) { "home" -> finish(); "settings", "recording", "player", "ota" -> { if (page == "player") { model.player.stop(); playerSource = null }; page = "home"; render() }; else -> { page = "settings"; render() } }
+        when (page) { "home" -> finish(); "settings", "recording", "player", "ota", "localDownloads" -> { if (page == "player") { model.player.stop(); playerSource = null }; page = "home"; render() }; else -> { page = "settings"; render() } }
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun label(text: String, size: Float = 16f, color: Int = ink): TextView = TextView(this).apply {
@@ -170,7 +173,7 @@ class MainActivity : Activity() {
         }
         val nav = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(Color.WHITE) }
         if (page != "home") nav.addView(Button(this).apply { text = "返回"; setOnClickListener { back() } })
-        val title = when (page) { "home" -> if (model.flow.ready) model.sdk.connectedDevice?.serialNumber ?: "WaveNote" else "WaveNote"; "recording" -> "当前录音"; "player" -> "播放器"; "settings" -> "设备设置"; "ota" -> "蓝牙固件升级"; "mic" -> "麦克风增益"; "vcs" -> "振动传感器增益"; "power" -> "自动关机"; else -> infoTitle }
+        val title = when (page) { "home" -> if (model.flow.ready) model.sdk.connectedDevice?.serialNumber ?: "WaveNote" else "WaveNote"; "localDownloads" -> "本地下载"; "recording" -> "当前录音"; "player" -> "播放器"; "settings" -> "设备设置"; "ota" -> "蓝牙固件升级"; "mic" -> "麦克风增益"; "vcs" -> "振动传感器增益"; "power" -> "自动关机"; else -> infoTitle }
         nav.addView(label(title, if (page == "home" && model.flow.ready) 14f else 20f).apply {
             typeface = if (page == "home" && model.flow.ready) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
             if (page == "home" && model.flow.ready) { setTextColor(accent); contentDescription = "已连接设备，点击设置：$title"; setOnClickListener { navigate("settings"); model.refresh() } }
@@ -184,7 +187,7 @@ class MainActivity : Activity() {
         scroll = ScrollView(this).apply { isFillViewport = true }
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(body); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); setContentView(root)
-        when (page) { "home" -> home(); "recording" -> recording(); "player" -> player(); "settings" -> settings(); "ota" -> ota(); "mic", "vcs" -> gain(); "power" -> power(); else -> note(infoText) }
+        when (page) { "home" -> home(); "localDownloads" -> localDownloadsPage(); "recording" -> recording(); "player" -> player(); "settings" -> settings(); "ota" -> ota(); "mic", "vcs" -> gain(); "power" -> power(); else -> note(infoText) }
         scroll.post { scroll.scrollTo(0, oldScroll) }; root.requestApplyInsets()
     }
     private fun home() {
@@ -196,6 +199,7 @@ class MainActivity : Activity() {
         row(model.bluetooth) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         note(model.status)
         note("演示身份：本地模拟。绑定仅在本机保存，两端不共享。")
+        row("本地下载") { page = "localDownloads"; refreshLocalDownloads() }
         if (model.flow.ready) {
             recordingControls()
             audioLibrary()
@@ -205,6 +209,38 @@ class MainActivity : Activity() {
         nearbyList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; body.addView(this) }
         updateNearbyDevices()
     }
+    private fun refreshLocalDownloads() {
+        val request = ++localDownloadsRequest
+        localDownloads = emptyList(); localDownloadsStatus = "正在读取…"; render()
+        model.sdk.files.listLocalAudio { items, error ->
+            if (page != "localDownloads" || request != localDownloadsRequest) return@listLocalAudio
+            localDownloads = items.orEmpty()
+            localDownloadsStatus = error?.let { "读取失败 · ${it.code} · ${it.operation}" }
+                ?: if (localDownloads.isEmpty()) "暂无已下载录音" else ""
+            render()
+        }
+    }
+
+    private fun localDownloadsPage() {
+        row("刷新", localDownloadsStatus) { refreshLocalDownloads() }
+        localDownloads.forEach { audio ->
+            val mode = if (audio.mode == cn.wavenote.sdk.WaveNoteRecordMode.NOTE) "Note" else "Call"
+            val size = android.text.format.Formatter.formatFileSize(this, audio.oggBytes)
+            val duration = DemoRecordingClock.text(audio.durationMilliseconds / 1000)
+            val completed = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(audio.completedMilliseconds))
+            row(audio.fileName, "${audio.serialNumber} · $mode · $size · $duration\n$completed · 点按删除") {
+                confirm("删除本地音频", "仅删除本机音频及断点。") {
+                    model.sdk.files.deleteLocalAudio(audio.serialNumber, audio.mode, audio.fileName) { error ->
+                        if (page == "localDownloads") {
+                            if (error == null) refreshLocalDownloads()
+                            else { localDownloadsStatus = "删除失败 · ${error.code} · ${error.operation}"; render() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun exportDiagnostics(button: Button) {
         if (exportingDiagnostics) return
         exportingDiagnostics = true; button.isEnabled = false; button.text = "正在导出…"
