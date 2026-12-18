@@ -9,13 +9,13 @@ val localProperties = Properties().apply {
 fun developmentProperty(name: String): String =
     providers.gradleProperty(name).orNull ?: localProperties.getProperty(name).orEmpty()
 fun buildConfigString(value: String): String = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
-val sdkVersion = providers.gradleProperty("sdkVersion").getOrElse("0.3.0")
+val sdkVersion = providers.gradleProperty("sdkVersion").getOrElse("0.3.1")
 
 android {
     namespace = "cn.wavenote.demo"
     compileSdk = 36
     defaultConfig {
-        applicationId = "cn.wavenote.demo"; minSdk = 29; targetSdk = 36; versionCode = 8; versionName = "0.3.0"
+        applicationId = "cn.wavenote.demo"; minSdk = 29; targetSdk = 36; versionCode = 8; versionName = "0.3.1"
         buildConfigField("String", "DEMO_R202_CLOUD_PRIVATE_KEY_PKCS8_B64", "\"\"")
 
         buildConfigField("String", "DEMO_R202_USER_PUBLIC_KEY_B64", "\"\"")
