@@ -136,11 +136,7 @@ class LocalAudioController(context: Context) {
 
 此配置仅用于本地运行 Demo 和开发设备联调，**不得用于生产应用**。请勿提交真实私钥或把它们写入日志。
 
-1. 将 [example.properties](example.properties) 复制为 Demo 根目录下的 `local.properties`。如果该文件已经包含 Android SDK 的 `sdk.dir`，请保留该配置。
-
-   ```bash
-   cp example.properties local.properties
-   ```
+1. 在包含 `settings.gradle.kts` 的 Demo 目录中，使用 [example.properties](example.properties) 创建 `local.properties`。若 `local.properties` 已存在，将模板中的开发凭据项补入现有文件，保留 `sdk.dir` 等本机配置。
 
 2. 在 `local.properties` 中填写 Base64 编码的开发凭据：
 
@@ -283,7 +279,7 @@ fun stopRecording(sdk: WaveNoteSDK) {
 
 调用录音控制前先检查 `sdk.recording.snapshot.state`：仅 `STOPPED` 状态可开始，`RECORDING` 或 `PAUSED` 状态可停止。可设置 `sdk.recording.delegate` 接收状态更新；Delegate 同样需要由宿主强持有。
 
-Demo 还演示了 `setMicrophoneGain`、`setVibrationGain`、`setAutoPowerOff`、`setUSBEnabled` 和设备文件 Log 开关。设置页查询 110 后显示状态，调用 `sdk.maintenance.setDeviceLogEnabled` 发送 222 并回读确认；未知状态时禁用开关。设备文件 Log 与 SDK 的 `openLog` 独立。这些设置均应在设备空闲时调用，并在 Completion 返回成功后更新界面。
+Demo 还演示了 `setMicrophoneGain`、`setVibrationGain`、`setAutoPowerOff`、`setUSBEnabled` 和设备文件 Log 开关。设置页显示查询结果，设备文件 Log 状态未知时禁用开关，状态已知时可调用 `sdk.maintenance.setDeviceLogEnabled`。设备文件 Log 与 SDK 的 `openLog` 独立。这些设置均应在设备空闲时调用，并在 Completion 返回成功后更新界面。
 
 ## 文件同步与本地音频
 
@@ -387,7 +383,7 @@ Provider 可参考 [IdentityProvider.kt](app/src/main/java/cn/wavenote/demo/Iden
 
 设备设置 → 蓝牙固件升级 → 选择固件文件 → 开始升级。页面见 [MainActivity.kt](app/src/main/java/cn/wavenote/demo/MainActivity.kt)，任务持有和导入代码见 [DemoBluetoothFirmware.kt](app/src/main/java/cn/wavenote/demo/DemoBluetoothFirmware.kt)。
 
-公开 OTA 入口为 `sdk.bluetoothFirmwareUpdate`，用于杰理蓝牙固件。原生依赖已内置，无需 Flutter 或单独接管杰理连接；开始时复用当前已就绪的 BLE 连接，SDK 处理升级期间的必要断开和回连。乐鑫 OTA 仅内部保留实现，暂不提供公共入口。
+通过 `sdk.bluetoothFirmwareUpdate` 升级杰理蓝牙固件。升级从已就绪的 BLE 连接开始，SDK 处理升级所需的断开和回连。
 
 ### Demo 页面操作
 
@@ -508,7 +504,7 @@ OTA timing end operation=<同一UUID> result=completed elapsedMs=43210 code=0
 
 | 数值 | `WaveNoteOTAState` | 含义与 UI 处理 |
 | --- | --- | --- |
-| 0 | `PREPARING` | 准备、认证或 Loader 准备，显示准备状态 |
+| 0 | `PREPARING` | 正在准备升级，显示准备状态 |
 | 1 | `UPGRADING` | 正在传输或执行固件升级，显示进度及 `canCancel` |
 | 2 | `RECONNECTING` | SDK 正在处理升级所需回连，等待状态推进 |
 | 3 | `REBOOTING` | 原生明确进入重启阶段时报告，等待结果 |
@@ -536,6 +532,6 @@ OTA timing end operation=<同一UUID> result=completed elapsedMs=43210 code=0
 | 1308 | `OTA_DEVICE_STATE_UNAVAILABLE` | 状态查询失败、录音状态未知或 USB 明确上报无效值 | 重新连接并确认设备状态后再由用户重试 |
 | 1309 | `OTA_POWER_INSUFFICIENT` | 设备或原生 SDK 明确报告电量/电压不足 | 先充电，再由用户重新发起 |
 
-新 BLE 会话就绪且没有收到 USB 上报时，默认 USB 未连接；有效 `116` 通知或 `102.usb_connect` 更新本会话状态，`usb_state` 只表示功能开关。仅未收到 USB 上报不会触发 1308，录音状态仍须确认停止；状态查询超时会关闭不确定会话。SDK 不盲目重发超时指令，也不自行设定低电量百分比阈值。单纯充电、开启边录边传选项但没有活动流，不单独禁止 OTA。
+升级前确认录音已停止、USB 已断开，并等待文件传输或实时音频结束。若设备状态无法确认，按 1308 的处理方式操作。
 
 连接、权限、本地文件、取消及升级阶段失败仍沿用 SDK 的其他错误码。固件正确性、真实刷写、回连、取消及成功后的业务连接恢复须在指定真机单独验收；文档示例和编译通过不代表真机 OTA 已通过。
