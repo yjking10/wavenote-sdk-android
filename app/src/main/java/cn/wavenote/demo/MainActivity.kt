@@ -20,6 +20,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.*
 import cn.wavenote.sdk.WaveNoteConnectionState
+import cn.wavenote.sdk.WaveNoteSetting
 
 /** 独立二进制 SDK 演示：只通过公共 API 进行连接与设置。 */
 // Demo 固定中文界面；Android 13+ 使用上方注册的原生返回回调。
@@ -176,7 +177,7 @@ class MainActivity : Activity() {
         val title = when (page) { "home" -> if (model.flow.ready) model.sdk.connectedDevice?.serialNumber ?: "WaveNote" else "WaveNote"; "localDownloads" -> "本地下载"; "recording" -> "当前录音"; "player" -> "播放器"; "settings" -> "设备设置"; "ota" -> "蓝牙固件升级"; "mic" -> "麦克风增益"; "vcs" -> "振动传感器增益"; "power" -> "自动关机"; else -> infoTitle }
         nav.addView(label(title, if (page == "home" && model.flow.ready) 14f else 20f).apply {
             typeface = if (page == "home" && model.flow.ready) Typeface.MONOSPACE else Typeface.DEFAULT_BOLD
-            if (page == "home" && model.flow.ready) { setTextColor(accent); contentDescription = "已连接设备，点击设置：$title"; setOnClickListener { navigate("settings"); model.refresh() } }
+            if (page == "home" && model.flow.ready) { setTextColor(accent); contentDescription = "已连接设备，点击设置：$title"; setOnClickListener { navigate("settings"); model.refresh(includePower = false) } }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         if (page == "home") nav.addView(Button(this).apply {
             text = if (exportingDiagnostics) "正在导出…" else "导出日志"
@@ -499,7 +500,19 @@ class MainActivity : Activity() {
         val mode = when (model.mode) { 1 -> "Note 模式"; 2 -> "Call 模式"; else -> "未知" }
         row("模式", mode) { info("录音模式", "当前：$mode\n\nNote 模式用于现场录音；Call 模式用于通话录音。请使用设备物理开关切换，页面随设备状态更新。") }
         val charging = when (s?.charging) { 1 -> "充电中"; 0 -> "未充电"; else -> "未知" }
-        row("电量", s?.batteryLevel?.let { "$it% · $charging" } ?: "未知") { info("电量", "电量：${s?.batteryLevel ?: "未知"}\n充电状态：$charging\n\n电量较低时请及时充电。") }
+        val battery = s?.batteryLevel?.let { "$it%" } ?: "未知"
+        row("电量", "$battery · $charging") { info("电量", "电量：$battery\n充电状态：$charging\n\n电量较低时请及时充电。") }
+        body.addView(LinearLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(20), 0, dp(20), dp(8))
+            for ((title, setting) in listOf("获取充电状态" to WaveNoteSetting.CHARGING, "获取电量" to WaveNoteSetting.BATTERY)) {
+                addView(Button(context).apply {
+                    text = title
+                    isEnabled = model.flow.ready && idle
+                    setOnClickListener { model.readSettings(listOf(setting)) }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        })
         val disk = if (s?.storageUsed != null && s.storageTotal != null && s.storageTotal!! > 0) "${s.storageUsed} / ${s.storageTotal}（${(s.storageUsed!!.toDouble() / s.storageTotal!! * 100).toInt()}%）" else "未知"
         row("存储", disk) { info("设备存储", "已用 / 总量：$disk\n\n容量保留设备原始单位。此页面仅查看使用情况，不清空设备内容。") }
         row("固件版本", s?.firmwareVersion ?: "未知")
