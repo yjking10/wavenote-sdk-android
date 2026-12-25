@@ -9,7 +9,7 @@ val localProperties = Properties().apply {
 fun developmentProperty(name: String): String =
     providers.gradleProperty(name).orNull ?: localProperties.getProperty(name).orEmpty()
 fun buildConfigString(value: String): String = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
-val sdkVersion = providers.gradleProperty("sdkVersion").getOrElse("0.3.1")
+val sdkVersion = providers.gradleProperty("sdkVersion").getOrElse("0.3.2")
 
 android {
     namespace = "cn.wavenote.demo"
